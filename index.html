@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cotemos</title>
+<meta name="description" content="Simulação: veja um pedido de cotação virar uma proposta pronta para o vendedor conferir. Dados fictícios.">
+<meta property="og:title" content="Cotemos: veja um pedido virar proposta">
+<meta property="og:description" content="Simulação com dados fictícios: o assistente monta a proposta, o vendedor confere e aprova.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2044'%3E%3Crect%20width='48'%20height='44'%20rx='9'%20fill='%2300563b'/%3E%3Cpath%20d='M32%2013.500A13%2013%200%201%200%2032%2030.500'%20fill='none'%20stroke='%232fa35b'%20stroke-width='7'/%3E%3Cpath%20d='M32%2013.500A13%2013%200%201%200%2032%2030.500'%20fill='none'%20stroke='%23ffe94a'%20stroke-width='7'%20stroke-dasharray='7%207'/%3E%3Cpath%20d='M30%2022h12M37%2016.500l5.500%205.500-5.500%205.500'%20fill='none'%20stroke='%23fff'%20stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE trabalho: ferramenta de balcão, uma decisão por vez
+   IDEA o pedido impresso que o vendedor risca com marca-texto, item por item
+   PICTURE o pedido com a cara de onde veio (e-mail, conversa, planilha) ao lado da proposta com os produtos desenhados; quadro elétrico no topo
+   COLOUR verde e amarelo do fio terra; branco; vermelho só para o que falta
+   TYPE Barlow Semi Condensed (letra de painel) + Barlow
+   LAYOUT faixa verde com título e exemplos; pedido à esquerda, proposta à direita; no celular, um embaixo do outro */
+:root{color-scheme:light dark;
+--page:light-dark(#dde8e2,#0d1512);--hole:light-dark(#cedbd4,#080d0b);--rim:light-dark(#edf4f0,#18241e);--sheen:light-dark(#ffffff70,#7fe0b010);--bg:light-dark(#ffffff,#131d18);--tile:light-dark(#edf3ef,#cdd8d2);--chat:light-dark(#e9e2d4,#1d231d);--ink:light-dark(#15201b,#e9f0ec);--mute:light-dark(#4c5a53,#a5b4ac);
+--line:light-dark(#d3ddd7,#33433b);--soft:light-dark(#f1f6f3,#1c2823);
+--band:light-dark(#00563b,#003d2a);--band2:light-dark(#00442e,#002c1e);--duct:light-dark(#00301f,#001d13);--onband:#ffffff;
+--act:light-dark(#00693f,#35b27c);--onact:light-dark(#ffffff,#04150d);
+--ok:light-dark(#c4ecd2,#17492f);
+--yel:light-dark(#ffe94a,#6b5c00);--yelsoft:light-dark(#fffbd6,#2b2708);--yelline:light-dark(#b59b00,#8f7c10);
+--red:light-dark(#ffcfc7,#6a2419);--redsoft:light-dark(#fff1ee,#2e1511);--redink:light-dark(#8f1d0b,#ffb9ac);
+--ask:light-dark(#d6e6ff,#1d3a66);--askink:light-dark(#123f86,#bcd6ff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-bottom:112px}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}
+ol,ul{list-style:none}
+h1,h2{font-family:"Barlow Semi Condensed","Arial Narrow","Segoe UI",sans-serif;font-weight:700;line-height:1.1;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+h2:focus{outline:0}
+#h-prop{scroll-margin-top:26px}
+.wrap{max-width:1120px;margin:0 auto;padding-inline:max(16px,3vw)}
+header{background:var(--band);color:var(--onband);overflow:hidden}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 40px;align-items:end}
+.brand .wire{animation:spin 3.2s cubic-bezier(.2,.7,.3,1)}
+@keyframes spin{from{stroke-dashoffset:84}to{stroke-dashoffset:0}}
+header :focus-visible,footer :focus-visible{outline-color:#ffe94a}
+h1{font-size:clamp(32px,4.4vw,50px);padding-top:16px}
+.brand{display:flex;align-items:center;gap:9px;padding-top:20px;font:700 25px/1 "Barlow Semi Condensed","Arial Narrow",sans-serif}
+.brand svg{display:block;width:35px;height:30px;flex:none}
+.lead{font-size:19px;line-height:1.35;padding-bottom:3px}
+.lead span{display:block}
+.pick{margin:16px 0 14px;font-weight:600}
+/* abertura: só a mensagem; o trilho e o disjuntor entram quando a pessoa começa um exemplo (.go) */
+#top{display:flex;flex-direction:column}
+.box0{container-type:inline-size;flex:1 0 auto;display:flex;flex-direction:column}
+.bar0{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:4px 20px}
+.sim{font-size:16px;line-height:1.2}
+.hero{flex:1 0 auto}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 32px}
+.steps li{border-top:2px solid #ffffff59;padding-top:11px;font-size:17px;line-height:1.35}
+.steps b{display:block;font:700 25px/1.15 "Barlow Semi Condensed","Arial Narrow",sans-serif;margin-bottom:3px}
+.go .steps,:root:not(.go) .lead{display:none}
+:root:not(.go) body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
+:root:not(.go) .how{flex:1 0 auto}
+:root:not(.go) #top{min-height:clamp(440px,100svh - 300px,620px)}
+:root:not(.go) .stage,:root:not(.go) .tabs,:root:not(.go) .pick,:root:not(.go) #reset,.go .cta{display:none}
+:root:not(.go) header::after{height:6px;background:repeating-linear-gradient(90deg,#ffe94a 0 28px,#2fa35b 28px 56px);background-size:56px 100%;animation:earth 2.4s linear infinite}
+@keyframes earth{to{background-position:56px 0}}
+:root:not(.go) .box0{justify-content:space-between;padding-bottom:44px}
+:root:not(.go) .hero{grid-template-columns:minmax(0,1fr);align-content:space-evenly;gap:26px}
+:root:not(.go) h1{font-size:8.15cqi;line-height:1;padding-top:8px;white-space:nowrap}
+.steps b{font-size:29px}
+.steps li{font-size:19px}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:32px}
+.cta p{font-size:18px}
+#begin{border:0;border-radius:8px;background:#ffe94a;color:#0d2419;font-weight:700;font-size:23px;line-height:1.2;padding:18px 34px;min-height:66px;transition:transform .14s,background-color .14s}
+#begin:hover{background:#fff27f}
+#begin:active{transform:scale(.97)}
+#begin:focus-visible{outline-color:#fff;outline-offset:4px}
+/* ao começar: encaixa, liga e só então a aba acende e o exemplo aparece */
+.go:not(.hot) .desk{opacity:0;transform:translateY(22px)}
+.hot .desk{transition:opacity .4s .3s,transform .5s cubic-bezier(.2,.8,.3,1) .3s}
+.go:not(.hot) .glide{opacity:0}
+.hot .glide{transition:transform .42s cubic-bezier(.3,1.15,.4,1),width .42s cubic-bezier(.3,1.15,.4,1),opacity .15s .26s}
+.go:not(.hot) .tab[aria-pressed=true] .lbl{background:var(--band2);color:var(--onband)}
+.first h1{view-transition-name:title}
+/* quadro: o disjuntor do exemplo escolhido encaixa no trilho, liga e alimenta a sua aba */
+.tabs{position:relative;z-index:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.rail{position:absolute;top:31px;left:0;height:26px;border-radius:2px;background:linear-gradient(#dfe8e3 0 5px,#b3c2ba 5px 21px,#dfe8e3 21px)}
+.feed{position:absolute;top:42px;left:0;height:4px;border-radius:2px;background:#8da096;overflow:hidden;transition:width .42s cubic-bezier(.3,1,.4,1)}
+.feed::before{content:"";position:absolute;inset:0 0 0 -220px;background:repeating-linear-gradient(90deg,transparent 0 150px,#ffe94a 205px,#fffbd0 218px,transparent 220px);animation:feed 1.7s linear infinite}
+@keyframes feed{from{transform:none}to{transform:translateX(220px)}}
+.tab{position:relative;flex:1 1 0;min-width:max-content;border:0;padding:0;background:none;color:var(--onband);font-weight:600;white-space:nowrap}
+.lbl{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:0 14px;border-radius:6px 6px 0 0;background:var(--band2);transition:background-color .2s}
+.lbl svg{width:20px;height:20px;flex:none;transition:transform .22s cubic-bezier(.3,1.7,.5,1)}
+.tab:hover .lbl{background:color-mix(in srgb,var(--band2),#fff 9%)}
+.tab:hover .lbl svg{transform:translateY(-2px) rotate(-8deg)}
+.tab[aria-pressed=true] .lbl{background:var(--bg);color:var(--ink)}
+.tab[aria-pressed=true] .lbl svg{animation:hop .5s cubic-bezier(.3,1.4,.5,1)}
+@keyframes hop{30%{transform:translateY(-5px) rotate(-10deg)}65%{transform:translateY(1px) rotate(4deg)}}
+.tab:focus-visible{outline-offset:-4px}
+.unit{display:block;width:106px;height:119px;margin:0 auto;opacity:0;transform:translateY(-22px)}
+.on .unit{opacity:1;transform:none;transition:opacity .14s calc(var(--k)*.07s),transform .32s cubic-bezier(.3,1.6,.5,1) calc(var(--k)*.07s)}
+.lv{transform:translateY(6px);transition:transform .17s cubic-bezier(.4,1.7,.6,1)}
+.slot{fill:#9aa9a1;transition:fill .2s}
+.face{fill:#b7c6be;transition:fill .25s}
+.face2{fill:#a3b4ab;transition:fill .25s}
+.tab:hover .face{fill:#d3ded8}
+.cord{stroke:light-dark(#00301f,#001d13)}
+.live{opacity:0;transition:opacity .2s}
+.hot .tab[aria-pressed=true] .lv{transform:none;transition-delay:.16s}
+.hot .tab[aria-pressed=true] .slot{fill:#3ddc84;transition-delay:.2s}
+.hot .tab[aria-pressed=true] .face{fill:#fbfdfc}
+.hot .tab[aria-pressed=true] .face2{fill:#dde6e1}
+.hot .tab[aria-pressed=true] .live{opacity:1;transition-delay:.24s}
+:root:not(.hot) .feed{width:0!important}
+.live{animation:down .75s linear infinite}
+@keyframes down{from{stroke-dashoffset:10}to{stroke-dashoffset:0}}
+.glide{position:absolute;bottom:45px;left:0;height:5px;border-radius:6px 6px 0 0;overflow:hidden;pointer-events:none;transition:transform .42s cubic-bezier(.3,1.15,.4,1),width .42s cubic-bezier(.3,1.15,.4,1)}
+.glide::before{content:"";position:absolute;inset:0 -28px 0 0;background:repeating-linear-gradient(90deg,#ffe94a 0 14px,#2fa35b 14px 28px);animation:run 1.5s linear infinite}
+@keyframes run{from{transform:translateX(-28px)}to{transform:none}}
+.idle .live,.idle .glide::before,.idle .feed::before,.still .live,.still .glide::before,.still .feed::before,.still header::after{animation-play-state:paused!important}
+.stage{position:relative;isolation:isolate;overflow:clip;background:var(--ground)}
+header{position:relative}
+header::after{content:"";position:absolute;inset:auto 0 0;height:50px;background:var(--band2)}
+.sheet,.paper{box-shadow:0 14px 28px -20px #00150d73}
+.fbtn{display:flex;flex-wrap:wrap;gap:10px}
+.desk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,2.4vw,32px);padding-block:20px 52px;align-items:start}
+h2{font-size:28px}
+.goal{grid-column:1/-1;margin-bottom:-14px;color:var(--onband);font:600 24px/1.25 "Barlow Semi Condensed","Arial Narrow","Segoe UI",sans-serif;text-wrap:balance}
+.order{position:sticky;top:20px}
+.sheet,.paper{background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.paper{overflow:hidden}
+.sheet{padding:22px 24px 26px;container-type:inline-size}
+.order h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.from{display:grid;grid-template-columns:46px minmax(0,1fr);gap:13px;align-items:center;padding:15px 18px;border-bottom:1px solid var(--line);line-height:1.25}
+.from i{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--band);color:#fff}
+.from svg{width:25px;height:25px}
+.from b{display:block;font:700 22px/1.15 "Barlow Semi Condensed","Arial Narrow",sans-serif}
+.from small{display:block;font-size:15px;color:var(--mute);margin-top:2px}
+.txt{padding:16px 18px 18px;line-height:1.45}
+.txt p{color:var(--mute);font-size:16px}
+.txt p b{color:var(--ink);font-weight:600}
+.txt p+p{margin-top:4px}
+.txt p+.ln{margin-top:10px}
+.txt .ln+p{margin-top:14px}
+.ln{display:grid;grid-template-columns:24px minmax(0,1fr);gap:11px;align-items:center;margin-inline:-8px;padding:8px;border-top:1px solid var(--line);color:var(--ink);font-weight:600;font-size:18px;line-height:1.3;text-decoration:none}
+.ln:first-of-type,.ln.doubt,.ln.miss,.ln.ask,.doubt+.ln,.miss+.ln,.ask+.ln{border-top-color:transparent}
+a.ln:hover span{text-decoration:underline;text-underline-offset:3px}
+.ln.doubt{background:var(--yel);border-radius:6px}
+.ln:is(.doubt,.miss,.ask)+.ln:is(.doubt,.miss,.ask){margin-top:4px}
+.ln.miss{background:var(--red);border-radius:6px}
+.ln.ask{background:var(--ask);border-radius:6px}
+.ln.out{color:var(--mute);text-decoration:line-through;font-weight:400}
+.sg{display:block;width:24px;height:24px;fill:none;stroke:var(--onact);stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
+.sg circle{fill:var(--act);stroke:none}
+.doubt .sg circle,.miss .sg circle,.ask .sg circle{fill:var(--ink)}
+.doubt .sg,.miss .sg,.ask .sg{stroke:var(--bg)}
+.out .sg circle{fill:var(--mute)}
+.out .sg{stroke:var(--bg)}
+.chat .from{background:var(--band2);border:0;color:#fff}
+.chat .from small{color:#ffffffd9}
+.chat .from i{background:#ffffff26}
+.chat .txt{background:var(--chat);display:grid;justify-items:start;gap:8px;padding-block:18px}
+.bub{background:var(--bg);border-radius:4px 12px 12px 12px;padding:9px 14px;max-width:94%}
+.bub .ln{padding-block:6px}
+.bub p{color:var(--ink)}
+.grid .txt{padding:0 18px 8px}
+.grid .ln{grid-template-columns:24px minmax(0,1fr) auto;padding-block:6px;font-size:16px;font-weight:500}
+.grid .ln>:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.grid .hd{font-size:15px;font-weight:600;color:var(--mute);border:0}
+.hist{border-top:1px solid var(--line);background:var(--soft);padding:13px 18px 16px;font-size:16px}
+.hist li{padding-left:14px;text-indent:-14px}
+.hist li::before{content:"– "}
+@container(max-width:535px){.opts[style*="3"] .opt{flex-direction:column;align-items:flex-start;gap:6px}}
+@container(max-width:370px){.opts{grid-template-columns:minmax(0,1fr)!important}.opts[style*="3"] .opt{flex-direction:row;align-items:center;gap:10px}}
+.status{margin-top:4px;color:var(--mute)}
+.top2{display:flex;align-items:center;gap:14px}
+.top2>svg{width:46px;height:46px;flex:none}
+.prog{display:flex;gap:4px;margin-top:14px}
+.prog span{flex:1;height:10px;border-radius:3px;background:var(--act)}
+.prog .doubt{background:var(--yel);box-shadow:inset 0 0 0 1px var(--yelline)}
+.prog .miss{background:var(--red);box-shadow:inset 0 0 0 1px var(--redink)}
+.prog .ask{background:var(--ask);box-shadow:inset 0 0 0 1px var(--askink)}
+.prog .out{background:var(--line)}
+.card{margin-top:14px;border:2px solid var(--yel);border-radius:10px;background:var(--yelsoft);padding:16px 18px 18px}
+.card:first-child{margin-top:18px}
+.ask1{display:flex;gap:14px;align-items:center}
+.pic{display:block;width:52px;height:52px;flex:none;background:var(--tile);border-radius:8px}
+.opt .pic{width:46px;height:46px}
+.card.miss{border-color:var(--red);background:var(--redsoft)}
+.card .q{font-size:21px;font-weight:700;line-height:1.3;margin-top:2px}
+.card .why{font-size:16px;margin-top:4px}
+.opts{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;margin-top:14px}
+.opt{border:1px solid var(--yelline);border-radius:8px;background:var(--bg);padding:8px 9px;text-align:left;min-height:56px;display:flex;align-items:center;gap:10px;line-height:1.3;font-weight:600}
+.miss .opt{border-color:var(--redink)}
+.opt:not(:has(.pic)){padding-inline:14px}
+.opt small{display:block;font-size:15px;font-weight:400;color:var(--mute)}
+.opt:hover{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.link{border:0;background:none;padding:6px 0;font-size:16px;color:var(--act);text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.card>.link{margin-top:6px;margin-bottom:-10px;color:inherit}
+h3{font-size:18px;margin-top:26px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.item{display:grid;grid-template-columns:52px minmax(0,1fr) auto 58px;gap:0 14px;align-items:center;border-bottom:1px solid var(--line);padding-block:10px}
+.item.out .pic{opacity:.45}
+.item .val{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.name{font-weight:500;line-height:1.35}
+.note{font-size:15px;color:var(--mute);line-height:1.4}
+.out .name{text-decoration:line-through;color:var(--mute)}
+.ask .val{color:var(--askink);background:var(--ask);padding:3px 8px;border-radius:4px;font-size:15px}
+.item>.link{text-align:right;font-size:15px}
+.edit{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;background:var(--soft);border-radius:5px;padding:10px 14px;margin-block:6px}
+.edit p{flex:1 1 100%;font-size:15px;color:var(--mute)}
+.edit label,.disc{display:inline-flex;align-items:center;gap:8px}
+.in{width:92px;height:44px;border:1px solid var(--mute);border-radius:4px;background:var(--bg);padding:0 6px 0 12px}
+.flash{animation:flash 1.2s}
+@keyframes flash{from{box-shadow:0 0 0 4px var(--act)}to{box-shadow:0 0 0 4px transparent}}
+.conds{margin-top:18px;background:var(--soft);border-radius:8px;padding:12px 16px;font-size:16px}
+.end{position:sticky;bottom:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px 24px;background:var(--bg);border-top:2px solid var(--ink);margin:18px -24px -26px;padding:14px 24px 18px;border-radius:0 0 10px 10px}
+.tot{line-height:1.2}
+.tot span{display:block;font-size:15px;color:var(--mute)}
+.tot strong{display:block;font:700 clamp(27px,7cqi,38px)/1.1 "Barlow Semi Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.main{border:0;border-radius:8px;background:var(--act);color:var(--onact);font-weight:700;font-size:19px;padding:14px 24px;min-height:58px;width:100%;margin-top:16px}
+.main:hover{filter:brightness(1.12)}
+.end .main{width:auto;margin:0;flex:0 1 auto}
+.main.wait{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-weight:600;font-size:17px;filter:none}
+.msg{display:block;width:100%;margin-top:14px;height:clamp(220px,100vh - 404px,330px);border:1px solid var(--mute);border-radius:5px;background:var(--bg);padding:14px;line-height:1.5;resize:vertical}
+.after{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;margin-top:8px}
+.say{margin:20px -24px -26px;padding:20px 24px 26px;background:var(--soft);border-top:2px solid var(--ink);border-radius:0 0 10px 10px}
+.say h3{font:700 26px/1.15 "Barlow Semi Condensed","Arial Narrow","Segoe UI",sans-serif;margin:0;padding:0;border:0}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.trio button{border:2px solid var(--act);border-radius:8px;background:var(--bg);font-weight:700;font-size:19px;line-height:1.2;min-height:56px;padding:8px}
+.trio button:hover{background:var(--ok)}
+.trio button[aria-pressed=true]{background:var(--act);color:var(--onact)}
+#send{margin-top:18px}
+#reply{display:block;width:100%;margin-top:8px;border:1px solid var(--mute);border-radius:5px;background:var(--bg);padding:12px 14px;line-height:1.45;resize:vertical}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.ways .main{display:grid;place-items:center;margin:0;padding:10px 12px;font-size:18px;min-height:54px;text-align:center;text-decoration:none;line-height:1.2}
+.ways .alt{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--act)}
+.say .note{margin-top:10px;font-size:16px;overflow-wrap:anywhere}
+.say .note .link{padding:0;min-height:0}
+footer a{color:inherit;text-underline-offset:3px}
+.how{background:var(--bg);border-top:1px solid var(--line)}
+.how li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:16px;align-items:start}
+.how svg{width:64px;height:64px}
+.how .wrap{padding-block:34px 38px}
+.how ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 36px;margin-top:20px}
+.how b{display:block}
+footer{background:var(--band);color:var(--onband);font-size:16px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;align-items:center;padding-block:14px}
+footer button{border:1px solid #ffffff99;background:none;border-radius:4px;padding:8px 14px;min-height:44px;color:inherit}
+footer button:hover{background:var(--band2)}
+@media(max-width:900px){.lbl{padding:0 10px;gap:7px;min-width:150px}}
+@media(max-width:820px){
+.hero{grid-template-columns:minmax(0,1fr)}
+.lead span{display:inline}
+.desk{grid-template-columns:minmax(0,1fr);padding-top:18px}
+.goal{margin-bottom:-6px}
+.order{position:static}
+.how ul{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+:root:not(.go) h1{font-size:15.4cqi;white-space:normal}
+:root:not(.go) .hero{gap:22px}
+:root:not(.go) .box0{padding-bottom:32px}
+.steps{grid-template-columns:minmax(0,1fr);gap:11px}
+.steps li{border-top-width:1px;padding-top:9px;font-size:16px;line-height:1.3}
+.steps b{font-size:22px;margin:0}
+.cta{margin-top:24px}
+#begin{width:100%}
+.cta p{font-size:16px}
+.sim{font-size:14px}
+h1{padding-top:12px}
+.brand{padding-top:16px}
+.pick{margin:10px 0 12px}
+.lbl{font-size:16px;min-width:142px}
+.sheet{padding:18px 16px 20px}
+.say{margin:18px -16px -20px;padding:18px 16px 22px}
+.goal{font-size:21px}
+.say h3{font-size:24px}
+.trio{grid-template-columns:1fr 1fr 1.5fr;gap:8px}
+.trio button{font-size:18px}
+.msg{height:clamp(200px,100vh - 452px,330px)}
+.ways{grid-template-columns:minmax(0,1fr)}
+#bymail{order:-1;background:var(--act);color:var(--onact);box-shadow:none}
+#bygmail{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--act)}
+.end{margin:16px -16px -20px;padding:10px 16px 12px;gap:14px}
+.end .main{padding:10px 16px;font-size:17px;min-height:52px;line-height:1.2}
+.item{grid-template-columns:52px minmax(0,1fr) auto}
+.item>.pic{grid-row:1/3;align-self:start;margin-top:4px}
+.item>.what{grid-column:2/-1}
+.item>.val{justify-self:start}
+.lead{font-size:17px}
+}
+/* movimento: o item respondido desliza do quadro de dúvida para a lista */
+.card,.item{view-transition-name:var(--v)}
+[data-vt=tab] .card,[data-vt=tab] .item,[data-vt=done] .card,[data-vt=done] .item{view-transition-name:none}
+.goal{view-transition-name:goal}
+.paper{view-transition-name:paper}
+.sheet{view-transition-name:sheet}
+.end{view-transition-name:end}
+[data-vt=tab] .end,[data-vt=done] .end{view-transition-name:none}
+::view-transition{pointer-events:none}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.75,.25,1)}
+@keyframes goout{to{opacity:0;transform:translateX(calc(var(--d)*-22px))}}
+@keyframes goin{from{opacity:0;transform:translateX(calc(var(--d)*22px))}}
+[data-vt=tab]::view-transition-old(goal),[data-vt=tab]::view-transition-old(paper),[data-vt=tab]::view-transition-old(sheet){animation-name:goout;animation-duration:.14s}
+[data-vt=tab]::view-transition-new(goal),[data-vt=tab]::view-transition-new(paper),[data-vt=tab]::view-transition-new(sheet){animation-name:goin;animation-delay:.08s;animation-fill-mode:both;animation-duration:.28s}
+.opt,.main,.tab,.link,.trio button,footer button{transition:transform .14s,box-shadow .14s,border-color .14s,background-color .14s,filter .14s}
+.opt:active,.main:active,.trio button:active{transform:scale(.98)}
+#seal circle{transform-origin:center;animation:pop .34s cubic-bezier(.3,1.5,.5,1)}
+#seal path{stroke-dasharray:1;animation:tick .34s .16s ease-out both}
+@keyframes pop{from{transform:scale(.3)}}
+@keyframes tick{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.hot .desk,#begin{transition:none}:root:not(.go) header::after{animation:none}.glide,.feed,.lbl svg,.unit,.lv,.slot,.face,.face2,.live{transition:none!important}.glide::before,.feed::before,.live,.tab[aria-pressed=true] .lbl svg{animation:none}#still{display:none}.brand .wire{animation:none}.flash,#seal circle,#seal path{animation:none}.opt,.main,.tab,.link,.trio button,footer button{transition:none}}
+:root{--ground:linear-gradient(light-dark(#00563b,#003d2a),light-dark(#004a33,#002d1f) 900px)}
+.paper.chat{background:var(--chat)}
+.sheet,.paper{border:0;box-shadow:0 18px 40px -22px #000a06b3}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap" id="top">
+    <div class="box0">
+    <div class="bar0"><p class="brand"><svg viewBox="4 4 42 36" aria-hidden="true"><path d="M32 13.500A13 13 0 1 0 32 30.500" fill="none" stroke="#2fa35b" stroke-width="7"/><path d="M32 13.500A13 13 0 1 0 32 30.500" class="wire" fill="none" stroke="#ffe94a" stroke-width="7" stroke-dasharray="7 7"/><path d="M30 22h12M37 16.500l5.500 5.500-5.500 5.500" fill="none" stroke="#fff" stroke-width="4"/></svg>Cotemos</p><p class="sim">Simulação com dados fictícios</p></div>
+    <div class="hero">
+      <h1>Veja um pedido virar proposta</h1>
+      <p class="lead"><span>O assistente monta a proposta.</span> <span>O vendedor confere e aprova.</span></p>
+      <ul class="steps">
+        <li><b>O cliente pede</b>Por e-mail, WhatsApp ou planilha.</li>
+        <li><b>O Cotemos monta</b>Acha os produtos e aponta as dúvidas.</li>
+        <li><b>O vendedor aprova</b>Confere, ajusta e responde.</li>
+      </ul>
+    </div>
+    <div class="cta"><button type="button" id="begin">Começar o exemplo</button><p>Cinco pedidos prontos para testar.</p></div>
+    <p class="pick" id="pick">Escolha um exemplo:</p>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-labelledby="pick"></div>
+  </div>
+</header>
+<div class="stage"><main class="wrap desk">
+  <p class="goal" id="goal"></p>
+  <section class="order" aria-labelledby="h-order">
+    <h2 id="h-order">Pedido do cliente</h2>
+    <div class="paper" id="paper"></div>
+  </section>
+  <section class="sheet" aria-labelledby="h-prop">
+    <div class="top2"><svg id="seal" viewBox="0 0 46 46" aria-hidden="true" hidden><circle cx="23" cy="23" r="23" fill="var(--act)"/><path pathLength="1" d="M12 24l8 8 15-17" fill="none" stroke="var(--onact)" stroke-width="5"/></svg><div><h2 id="h-prop" tabindex="-1"></h2><p class="status" id="status" role="status"></p></div></div>
+    <div class="prog" id="prog" role="img"></div>
+    <div id="body"></div>
+    <div class="say" id="say" hidden>
+      <h3 id="h-say">Isso ajudaria na sua empresa?</h3>
+      <div class="trio" role="group" aria-labelledby="h-say"><button type="button" data-f="0" aria-pressed="false">Sim</button><button type="button" data-f="1" aria-pressed="false">Não</button><button type="button" data-f="2" aria-pressed="false">Faltou algo</button></div>
+      <div id="send" hidden>
+        <label for="reply">Sua resposta está quase pronta. Complete se quiser e envie:</label>
+        <textarea id="reply" rows="7" spellcheck="false"></textarea>
+        <div class="ways"><a class="main" id="bygmail" target="_blank" rel="noopener">Abrir no Gmail</a><a class="main alt" id="bymail">Abrir no app de e-mail</a></div>
+        <p class="note">Se não abrir, <button type="button" class="link" id="copyreply">copie o texto</button> e mande para <b>matheusalmdes@gmail.com</b>. <span id="saystat" role="status"></span></p>
+      </div>
+    </div>
+  </section>
+</main></div>
+<section class="how">
+  <div class="wrap">
+    <h2>Na sua empresa</h2>
+    <ul>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="var(--tile)"/><g transform="rotate(-6 32 34)"><path d="M9.500 18.500h48v34h-48z" fill="#00150d" opacity=".18"/><path d="M8 17h48v34H8z" fill="#ffe94a"/><path d="M56 42v9h-9z" fill="#d9bd00"/><text x="32" y="42" text-anchor="middle" font-family="'Barlow Semi Condensed','Arial Narrow',Arial,sans-serif" font-size="24" font-weight="700" fill="#15201b">1,99</text><path d="M22 12.500h20v8H22z" fill="#fff" opacity=".85"/><path d="M22 12.500h20v8H22z" fill="none" stroke="#9fb0a7" stroke-width=".8"/></g></svg><div><b>Usa os seus preços</b>Produtos, estoque e impostos vêm da tabela ou do sistema que você já tem.</div></li>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="var(--tile)"/><path d="M16 10h26l8 8v36H16z" fill="#fff"/><path d="M42 10v8h8z" fill="#b9c7c0"/><path d="M22 24h20M22 31h20M22 38h10" stroke="#8fa399" stroke-width="3"/><circle cx="43" cy="45" r="11" fill="#00693f"/><path d="M37.500 45l4 4 7-8" fill="none" stroke="#fff" stroke-width="3"/></svg><div><b>Nada sai sozinho</b>O vendedor sempre confere antes de responder ao cliente.</div></li>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="var(--tile)"/><path d="M9 13h46v31H9z" fill="#17211c"/><path d="M13 17h38v23H13z" fill="#fff"/><path d="M24 51h16M32 44v7" stroke="#17211c" stroke-width="4"/><path d="M27 21.500v14l12-7z" fill="#00693f"/></svg><div><b>Isto é uma simulação</b>As respostas foram preparadas. A versão real usaria IA e seria testada com pedidos da sua empresa, porque a leitura pode errar.</div></li>
+    </ul>
+  </div>
+</section>
+<footer><div class="wrap"><span>Cotemos, projeto em desenvolvimento por Matheus Alves. Opinião ou dúvida: <a href="mailto:matheusalmdes@gmail.com?subject=Cotemos">matheusalmdes@gmail.com</a></span><span class="fbtn"><button type="button" id="still">Parar movimento</button><button type="button" id="reset">Recomeçar</button></span></div></footer>
+
+<script>
+{
+// Catálogo fictício: [descrição, preço em centavos, estoque, unidade]
+const CAT={
+'CB-25-AZ':['Cabo flexível 2,5 mm² 750 V azul, rolo 100 m',21990,48,'rolo'],
+'CB-25-VD':['Cabo flexível 2,5 mm² 750 V verde, rolo 100 m',21990,26,'rolo'],
+'CB-25-PT':['Cabo flexível 2,5 mm² 750 V preto, rolo 100 m',21990,39,'rolo'],
+'CB-40-VM':['Cabo flexível 4 mm² 750 V vermelho, rolo 100 m',34990,17,'rolo'],
+'CB-60-PT':['Cabo flexível 6 mm² 750 V preto, rolo 100 m',51900,4,'rolo'],
+'DJ-1C16':['Disjuntor DIN monopolar 16 A curva C',1190,180,'un.'],
+'DJ-1C20':['Disjuntor DIN monopolar 20 A curva C',1190,140,'un.','Monopolar'],
+'DJ-2C20':['Disjuntor DIN bipolar 20 A curva C',4650,62,'un.','Bipolar'],
+'DJ-3C20':['Disjuntor DIN tripolar 20 A curva C',5890,35,'un.','Tripolar'],
+'ED-25-AM':['Eletroduto corrugado 25 mm (3/4") amarelo, rolo 50 m',8990,30,'rolo'],
+'CT-18-220':['Contator tripolar 18 A AC-3, bobina 220 Vca',16800,9,'un.','Bobina 220 Vca'],
+'CT-18-24':['Contator tripolar 18 A AC-3, bobina 24 Vcc',21400,5,'un.','Bobina 24 Vcc'],
+'RT-12-18':['Relé térmico de sobrecarga, ajuste 12 a 18 A',14200,7,'un.','Sim, usar este'],
+'BE-22':['Botão de emergência 22 mm com trava, 1 NF',3800,21,'un.'],
+'DR-2-40':['Interruptor DR bipolar 40 A, 30 mA',13900,18,'un.'],
+'DP-275-20':['DPS monopolar 275 V, 20 kA',4990,44,'un.'],
+'QD-24E':['Quadro de distribuição de embutir, 24 módulos DIN',11900,8,'un.'],
+'TM-10-BR':['Tomada 2P+T 10 A 4x2 branca, com placa',980,320,'un.','10 A'],
+'TM-20-BR':['Tomada 2P+T 20 A 4x2 branca, com placa',1240,150,'un.','20 A'],
+'FI-19-20':['Fita isolante preta 19 mm x 20 m',890,95,'un.'],
+'SI-18-M12':['Sensor indutivo M18 PNP NA 10 a 30 Vcc, conector M12',11800,14,'un.'],
+'CM-12R-5':['Cabo M12 fêmea reto, 4 vias, 5 m',4600,22,'un.','Conector reto'],
+'CM-12A-5':['Cabo M12 fêmea 90°, 4 vias, 5 m',4900,13,'un.','Conector 90°'],
+'FT-24-5':['Fonte chaveada 24 Vcc 5 A, trilho DIN',18900,6,'un.']};
+
+// No texto, {1|trecho} liga ao item 1; {!|trecho} é condição que só o vendedor decide.
+const PED=[
+{tab:'Obra',obj:'Marina compra para uma construtora e precisa fechar a obra esta semana.',
+who:'Marina',hd:'E-mail da Marina',org:'Construtora Exemplo',via:'E-mail',n:'2001',
+txt:['Boa tarde!','Me vê por favor o preço de:','{1|3 rolos de cabo 2,5 azul}','{2|2 rolos do mesmo no verde}','{3|10 disjuntor de 20}','{4|1 rolo de conduíte 3/4 amarelo}','É pra obra do centro, preciso fechar essa semana.','Obrigada, Marina'],
+it:[{q:3,s:'CB-25-AZ'},{q:2,s:'CB-25-VD',note:'"Do mesmo": cabo de 2,5, como o azul.'},
+{q:10,o:['DJ-1C20','DJ-2C20','DJ-3C20'],t:'Disjuntor de 20 A',d:'Monopolar, bipolar ou tripolar?',w:'O cliente só escreveu "de 20".',a:'Os 10 disjuntores de 20 A são monopolares, bipolares ou tripolares?'},
+{q:1,s:'ED-25-AM',note:'É o "conduíte 3/4" do pedido.'}],c:[]},
+{tab:'Urgência',obj:'Jorge está com a bomba parada na fábrica e precisa das peças hoje.',
+who:'Jorge',hd:'WhatsApp do Jorge',org:'Manutenção da Indústria Exemplo',via:'WhatsApp',n:'2002',
+txt:['opa, queimou a contatora do motor da bomba aqui','motor de 10 cv 380',['preciso de:','{1|2 contatora}','{2|2 relé térmico}','{3|1 botão de emergência}'],'{!|é urgente, consegue hoje?}'],
+it:[{q:2,o:['CT-18-220','CT-18-24'],t:'Contator para motor de 10 cv em 380 V',d:'Qual é a tensão da bobina?',w:'Pela potência do motor, sugiro o contator de 18 A. Confira a corrente na placa do motor.',a:'Qual é a tensão da bobina do contator: 220 Vca ou 24 Vcc? Se puder, mande uma foto da etiqueta do contator antigo e da placa do motor.'},
+{q:2,o:['RT-12-18'],t:'Relé térmico para o mesmo motor',d:'A faixa de 12 a 18 A serve?',w:'Sugestão pela potência do motor. Confira a corrente na placa e se o relé encaixa no contator.',a:'Qual é a corrente nominal na placa do motor? É para confirmar o relé térmico de 12 a 18 A.'},
+{q:1,s:'BE-22'}],c:['Receber hoje. O prazo é você quem combina.']},
+{tab:'Lista de 12 itens',obj:'Uma instaladora mandou a planilha inteira e quer o preço de tudo.',
+who:'equipe de compras',hd:'Planilha da instaladora',org:'Instaladora Exemplo, setor de compras',via:'Planilha',n:'2003',sheet:1,
+txt:['{1|CABO FLEX 2,5 PT 100M}\t6 RL','{2|CABO FLEX 2,5 AZ 100M}\t6 RL','{3|CABO FLEX 4,0 VM 100M}\t4 RL','{4|CABO FLEX 6,0 PT 100M}\t10 RL','{5|DISJ DIN MONO C16}\t24 PC','{6|DISJ DIN BIP C20}\t8 PC','{7|DR BIP 40A 30MA}\t4 PC','{8|DPS 275V 20KA}\t8 PC','{9|QUADRO EMBUTIR 24 DIN}\t4 PC','{10|TOMADA 2P+T 4X2 BRANCA}\t60 PC','{11|FITA ISOL 19X20 PT}\t20 PC','{12|PLACA AVISO RISCO DE CHOQUE}\t4 PC'],
+it:[{q:6,s:'CB-25-PT'},{q:6,s:'CB-25-AZ'},{q:4,s:'CB-40-VM'},{q:10,s:'CB-60-PT'},{q:24,s:'DJ-1C16'},{q:8,s:'DJ-2C20'},{q:4,s:'DR-2-40'},{q:8,s:'DP-275-20'},{q:4,s:'QD-24E'},
+{q:60,o:['TM-10-BR','TM-20-BR'],t:'Tomada 2P+T 4x2 branca',d:'10 A ou 20 A?',w:'A lista não diz.',a:'As 60 tomadas 2P+T são de 10 A ou de 20 A?'},
+{q:20,s:'FI-19-20'},{q:4,t:'Placa de aviso "risco de choque"'}],c:[]},
+{tab:'Repetir pedido',obj:'Paulo já é cliente e quer quase o mesmo da última vez.',
+who:'Paulo',hd:'E-mail do Paulo',org:'Elétrica Exemplo',via:'E-mail',n:'2004',
+txt:['Bom dia!','Manda uma cotação {3|igual à última}, mas:','{1|troca o cabo preto por vermelho}','{2|dobra os disjuntores}','Abs, Paulo'],
+hist:['A última proposta dele (nº 1042)',['4 rolos de cabo flexível 4 mm² preto','12 disjuntores monopolares 16 A curva C','2 fitas isolantes 19 mm x 20 m']],
+it:[{q:4,s:'CB-40-VM',note:'Trocado de preto para vermelho.'},{q:24,s:'DJ-1C16',note:'Eram 12, dobrado.'},{q:2,s:'FI-19-20',note:'Igual à proposta anterior.'}],c:[]},
+{tab:'Com desconto',obj:'Uma fábrica de máquinas quer comprar tudo junto, mas pede 10% de desconto.',
+dsc:1,who:'equipe de compras',hd:'E-mail da fábrica',org:'Máquinas Exemplo, setor de compras',via:'E-mail',n:'2005',
+txt:['Prezados, favor cotar:','{1|5 sensores indutivos M18 PNP NA 24 V}','{2|5 cabos M12 de 5 metros para os sensores}','{3|1 fonte 24 V 5 A para trilho}','{!|Fechando tudo, fazem 10% de desconto?}','{!|Pagamento em 28 dias.}','Att, Compras'],
+it:[{q:5,s:'SI-18-M12',note:'Com conector, para usar os cabos M12.'},
+{q:5,o:['CM-12R-5','CM-12A-5'],t:'Cabo M12 de 5 m para sensor',d:'Conector reto ou 90°?',w:'O cliente não disse.',a:'Os 5 cabos M12 são com conector reto ou de 90°?'},
+{q:1,s:'FT-24-5'}],c:['Pagamento em 28 dias. Você combina com ele.','Desconto de 10%. Só entra se você preencher:']}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const pl=(n,a,b)=>n+' '+(n===1?a:b);
+const fresh=()=>PED.map(p=>({disc:0,ok:false,msg:'',l:p.it.map(i=>({q:i.q,s:i.s||'',ask:false,back:false,cons:false,out:false}))}));
+// Desenhos dos produtos, 48 x 48
+const E='#5d6d65',box=(x,y,w,h,f,s=E)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.500" fill="${f}" stroke="${s}"/>`,dot=(x,y,c=2,f=E)=>`<circle cx="${x}" cy="${y}" r="${c}" fill="${f}"/>`;
+const coil=(c,d,rib)=>`<path d="M38 30c5 4 5 9 1 13" fill="none" stroke="${c}" stroke-width="4"/><circle cx="23" cy="23" r="12.500" fill="none" stroke="${c}" stroke-width="13"/><g fill="none" stroke="${d}" stroke-width="1.200"><circle cx="23" cy="23" r="10"/><circle cx="23" cy="23" r="13"/><circle cx="23" cy="23" r="16"/></g>${rib?`<circle cx="23" cy="23" r="12.500" fill="none" stroke="${d}" stroke-width="13" stroke-dasharray="1.200 3.400" opacity=".6"/>`:''}<path d="M9 17a15 15 0 0 1 9-8" fill="none" stroke="#fff" stroke-width="2" opacity=".55"/>`;
+const pole=(x,c='#15201b')=>box(x,5,12,38,'#fbfdfc')+box(x,15,12,18,'#dde6e1')+dot(x+6,10)+dot(x+6,38)+`<rect x="${x+3.500}" y="18" width="5" height="11" rx="1" fill="${c}"/>`;
+const disj=n=>Array.from({length:n},(_,i)=>pole(24-n*6+i*12)).join('')+(n>1?`<rect x="${24-n*6+3.500}" y="20" width="${n*12-7}" height="4" fill="#15201b"/>`:'');
+const PIC={
+CB:s=>coil(...({AZ:['#2f7de0','#1a56a6'],VD:['#2fa35b','#1b7240'],PT:['#2a332e','#66756d'],VM:['#e0412b','#a32413']})[s.slice(-2)]),
+ED:()=>coil('#f5c518','#a98200',1),
+DJ:s=>disj(+s[3]),
+CT:()=>box(9,5,30,38,'#3b4741','#1c2520')+box(12,15,24,18,'#e9efec')+[15,24,33].map(x=>dot(x,10,2.500,'#cbd6d0')+dot(x,38,2.500,'#cbd6d0')).join('')+box(19,19,10,10,'#3b4741'),
+RT:()=>box(9,9,30,32,'#3b4741','#1c2520')+[15,24,33].map(x=>`<path d="M${x} 3v7" stroke="#c98a3a" stroke-width="3"/>`+dot(x,36,2.500,'#cbd6d0')).join('')+dot(18,22,6,'#e9efec')+'<path d="M18 22l3-4" stroke="#15201b" stroke-width="2"/>'+box(28,17,7,4,'#2f7de0')+box(28,24,7,4,'#e0412b'),
+BE:()=>'<circle cx="24" cy="24" r="20" fill="#f5c518"/><circle cx="24" cy="25.500" r="13" fill="#8f1d0b"/><circle cx="24" cy="23" r="13" fill="#e0412b"/><path d="M18 20a7 7 0 0 1 11-2" fill="none" stroke="#fff" stroke-width="2.500" opacity=".75"/>',
+DR:()=>box(8,5,32,38,'#fbfdfc')+box(8,15,32,18,'#dde6e1')+dot(15,10)+dot(33,10)+dot(15,38)+dot(33,38)+'<rect x="12" y="18" width="11" height="11" rx="1" fill="#15201b"/><rect x="28" y="20" width="7" height="7" rx="1" fill="#f5c518"/>',
+DP:()=>box(16,5,16,38,'#fbfdfc')+box(16,15,16,18,'#dde6e1')+dot(24,10)+dot(24,38)+'<rect x="20" y="19" width="8" height="9" rx="1" fill="#2fa35b"/>',
+QD:()=>box(6,4,36,40,'#fbfdfc')+box(10,10,28,12,'#b9c7c0')+box(10,27,28,12,'#b9c7c0')+[12,17,22,27,32].map(x=>box(x,12,4,8,'#fbfdfc')+box(x,29,4,8,'#fbfdfc')).join(''),
+TM:()=>box(10,4,28,40,'#fff')+'<path d="M15 24l4-6h10l4 6-4 6H19z" fill="#dde6e1" stroke="#5d6d65"/>'+dot(19.500,24,1.700,'#15201b')+dot(24,25.500,1.700,'#15201b')+dot(28.500,24,1.700,'#15201b'),
+FI:()=>'<circle cx="24" cy="24" r="14" fill="none" stroke="#1d2621" stroke-width="10"/><circle cx="24" cy="24" r="9" fill="none" stroke="#d9c7a0" stroke-width="2.500"/><path d="M9 19a16 16 0 0 1 9-10" fill="none" stroke="#fff" stroke-width="2" opacity=".5"/>',
+SI:()=>'<g transform="rotate(-35 24 24)">'+box(2,17,7,14,'#f27a1a','#a84d05')+box(9,17,24,14,'#c6d1cb')+'<path d="M12 17v14M15 17v14M18 17v14M21 17v14M24 17v14M27 17v14M30 17v14" stroke="#7e8f86"/>'+box(33,20,11,8,'#8fa098')+'</g>',
+CM:s=>s[5]==='A'?'<path d="M18 16h12q7 0 7 7v21" fill="none" stroke="#2a332e" stroke-width="5"/>'+box(8,10,15,22,'#3b4741','#1c2520')+box(9,30,13,10,'#c6d1cb'):'<path d="M24 22v26" fill="none" stroke="#2a332e" stroke-width="5"/>'+box(17,12,14,16,'#3b4741','#1c2520')+box(17.500,3,13,10,'#c6d1cb'),
+FT:()=>box(8,5,32,38,'#c6d1cb')+'<path d="M13 17h22M13 21h22M13 25h22M13 29h22" stroke="#5d6d65" stroke-width="2"/>'+[14,21,28].map(x=>dot(x,10)+dot(x,38)).join('')+dot(35,38,2.500,'#2fa35b')};
+const pic=s=>`<svg class="pic" viewBox="-2 -2 52 52" aria-hidden="true">${s?PIC[s.slice(0,2)](s):'<rect x="7" y="7" width="34" height="34" rx="4" fill="none" stroke="#5d6d65" stroke-width="2" stroke-dasharray="5 4"/><text x="24" y="32" text-anchor="middle" font-size="24" font-weight="700" fill="#33423a">?</text>'}</svg>`;
+const VIA={'E-mail':'<path d="M2.500 5h19v14h-19z"/><path d="M3 5.500l9 8 9-8"/>','WhatsApp':'<path d="M4 4h16v12h-9l-5 4.500V16H4z"/><path d="M8 8.500h8M8 12h5"/>','Planilha':'<path d="M3 4h18v16H3zM3 9.500h18M3 14.700h18M10 4v16"/>'};
+const via=v=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" aria-hidden="true">${VIA[v]}</svg>`;
+// Disjuntor do topo, com o fio que desce até a aba
+const UNIT=`<svg class="unit" viewBox="0 4 48 54" aria-hidden="true"><path class="cord" d="M24 40V58" stroke-width="4"/><g class="live"><path d="M24 40V58" stroke="#2fa35b" stroke-width="4"/></g><path class="live" d="M24 40V58" stroke="#ffe94a" stroke-width="4" stroke-dasharray="5 5"/>${[12,24].map(x=>`<rect class="face" x="${x}" y="5" width="12" height="38" rx="1.500" stroke="#4d5c55"/><rect class="face2" x="${x}" y="15" width="12" height="19" stroke="#4d5c55"/><circle cx="${x+6}" cy="10" r="2" fill="#4d5c55"/><circle cx="${x+6}" cy="38.500" r="2" fill="#4d5c55"/><rect class="slot" x="${x+3}" y="17" width="6" height="15" rx="1"/>`).join('')}<g class="lv" fill="#15201b"><rect x="15.500" y="17.500" width="5" height="8" rx="1"/><rect x="27.500" y="17.500" width="5" height="8" rx="1"/><rect x="15.500" y="19" width="17" height="4"/></g></svg>`;
+let S=fresh(),cur=0,ed=-1;
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
+
+const state=(it,l)=>l.out?'out':l.s?(l.q>CAT[l.s][2]&&!l.back?'doubt':'ok'):it.o?(l.ask?'ask':'doubt'):(l.cons?'ok':'miss');
+const isOpen=s=>s==='doubt'||s==='miss';
+const calc=k=>{const r={open:0,ask:0,sub:0,kept:0,cons:0};
+  PED[k].it.forEach((it,i)=>{const l=S[k].l[i],s=state(it,l);
+    if(isOpen(s))r.open++;
+    if(s==='ask')r.ask++;
+    if(s!=='out'){r.kept++;if(l.s&&s==='ok')r.sub+=CAT[l.s][1]*l.q;if(l.cons)r.cons++}});
+  r.off=Math.round(r.sub*S[k].disc/100);r.tot=r.sub-r.off;return r};
+const SIGN={ok:['Encontrado','<path d="M6 12.500l4 4 8-9"/>'],doubt:['Dúvida','<path d="M8.700 9.300a3.400 3.400 0 1 1 4.900 3c-1.100.6-1.600 1.100-1.600 2.200M12 17.600v.2"/>'],miss:['Não achei','<path d="M7.500 7.500l9 9M16.500 7.500l-9 9"/>'],ask:['Perguntar ao cliente','<path d="M8.700 9.300a3.400 3.400 0 1 1 4.900 3c-1.100.6-1.600 1.100-1.600 2.200M12 17.600v.2"/>'],out:['Fora da proposta','<path d="M7 12h10"/>']};
+const sign=s=>`<svg class="sg" viewBox="0 0 24 24" role="img" aria-label="${SIGN[s][0]}"><circle cx="12" cy="12" r="12"/>${SIGN[s][1]}</svg>`;
+const marks=(t,k)=>esc(t).replace(/\{(\d+|!)\|(.*?)\}/g,(m,n,x)=>n==='!'?`<b>${x}</b>`:x);
+// Linha só com um produto vira item da lista, com o sinal de como ficou; o resto é conversa
+const lines=(a,k)=>a.map(t=>{const m=t.match(/^\{(\d+)\|(.*?)\}(?:\t(.*))?$/);if(!m)return `<p>${marks(t,k)}</p>`;const s=state(PED[k].it[m[1]-1],S[k].l[m[1]-1]);return `<a class="ln ${s}" href="#i${m[1]-1}" data-go="i${m[1]-1}">${sign(s)}<span>${esc(m[2])}</span>${m[3]?`<span>${esc(m[3])}</span>`:''}</a>`}).join('');
+
+function message(k){
+  const p=PED[k],r=calc(k),L=[`Olá, ${p.who}.`,''];
+  if(r.ask){L.push('Para fechar a sua cotação, preciso confirmar:','');
+    p.it.forEach((it,i)=>{if(state(it,S[k].l[i])==='ask')L.push('- '+it.a)});
+    L.push('','Assim que você responder, envio a proposta completa.');
+  }else{L.push(`Segue a proposta nº ${p.n}:`,'');
+    p.it.forEach((it,i)=>{const l=S[k].l[i];if(l.out)return;
+      if(!l.s){L.push(`- ${l.q} x ${it.t}: sob consulta`);return}
+      const c=CAT[l.s];let t=`- ${l.q} x ${c[0]}: ${brl(c[1])} cada, total ${brl(c[1]*l.q)}`;
+      if(l.q>c[2])t+=`. ${c[2]} em estoque, ${l.q-c[2]} com prazo a confirmar`;L.push(t)});
+    L.push('');
+    if(r.off)L.push(`Subtotal: ${brl(r.sub)}`,`Desconto de ${String(S[k].disc).replace('.',',')}%: ${brl(r.off)}`);
+    L.push(`Total: ${brl(r.tot)}${r.cons?' (sem os itens sob consulta)':''}`,'','Prazo de entrega, frete e pagamento: a combinar.');
+  }
+  L.push('','Qualquer dúvida, estou à disposição.');return L.join('\n')}
+
+function card(it,i){
+  const l=S[cur].l[i],s=state(it,l),c=l.s&&CAT[l.s],name=c?c[0]:it.t;
+  const b=(a,v,h)=>`<button type="button" class="opt" data-a="${a}" data-i="${i}" data-v="${v}">${h}</button>`;
+  let q,w='',o,x='';
+  if(c){q=`Só há ${c[2]} em estoque. O que fazer?`;o=b('cut',c[2],`Cotar só ${c[2]}`)+b('back','',`<span>Manter ${l.q}<small>${l.q-c[2]} com prazo a confirmar</small></span>`)}
+  else if(it.o){q=it.d;w=it.w;o=it.o.map(k=>b('pick',k,`${pic(k)}<span>${esc(CAT[k][4])}<small>${brl(CAT[k][1])}</small></span>`)).join('');x=`<button type="button" class="link" data-a="ask" data-i="${i}">Não sei, perguntar ao cliente</button>`}
+  else{q='Não achei este produto. O que fazer?';o=b('cons','','Deixar sob consulta')+b('out','','Tirar da proposta')}
+  return `<li class="card ${s}" style="--v:v${i}" id="i${i}" tabindex="-1"><div class="ask1">${it.o&&!c?'':pic(l.s)}<div><p>${l.q} × ${esc(name)}</p><p class="q">${esc(q)}</p></div></div>${w?`<p class="why">${esc(w)}</p>`:''}<div class="opts" style="--n:${it.o&&!c?it.o.length:2}">${o}</div>${x}</li>`}
+
+function row(it,i){
+  const l=S[cur].l[i],s=state(it,l),c=l.s&&CAT[l.s],name=c?c[0]:it.t,on=ed===i;
+  const val=s==='out'?'':s==='ask'?'Perguntar':l.cons?'Sob consulta':brl(c[1]*l.q);
+  const note=s==='out'?'Fora da proposta':c&&l.q>c[2]?`${l.q-c[2]} com prazo a confirmar`:it.note||'';
+  const k=(a,h)=>`<button type="button" class="link" data-a="${a}" data-i="${i}">${h}</button>`;
+  const btn=s==='out'?`<button type="button" class="link" id="e${i}" data-a="in" data-i="${i}" aria-label="Voltar item: ${esc(name)}">Voltar</button>`
+    :`<button type="button" class="link" id="e${i}" data-a="ed" data-i="${i}" aria-expanded="${on}" aria-label="${on?'Fechar':'Alterar'}: ${esc(name)}">${on?'Fechar':'Alterar'}</button>`;
+  const panel=on&&s!=='out'?`<div class="edit">${c?`<p>Código ${l.s}. ${brl(c[1])} cada. ${c[2]} em estoque.</p>`:''}<label>Quantidade <input class="in" id="q${i}" data-i="${i}" type="number" inputmode="numeric" min="1" max="99999" step="1" value="${l.q}"></label>${it.o||l.cons?k('undo','Trocar resposta'):''}${k('out','Tirar da proposta')}</div>`:'';
+  return `<li class="item ${s}" style="--v:v${i}" id="i${i}" tabindex="-1">${pic(l.s||(s==='ask'||s==='out')&&it.o&&it.o[0])}<div class="what"><p class="name">${l.q} × ${esc(name)}</p>${note?`<p class="note">${esc(note)}</p>`:''}</div><span class="val">${val}</span>${btn}${panel}</li>`}
+
+// O total corre até o novo valor, só quando muda dentro do mesmo pedido
+let last=[-1,0],tick=0,sure=0;
+function count(to){
+  const [k,from]=last,el=$('total');last=[cur,to];cancelAnimationFrame(tick);clearTimeout(sure);
+  if(!el||k!==cur||from===to||calm()==='auto')return;
+  const t0=performance.now(),step=t=>{const x=Math.min(1,Math.max(0,(t-t0)/420)),e=1-(1-x)**3;el.textContent=brl(Math.round(from+(to-from)*e));if(x<1)tick=requestAnimationFrame(step)};
+  if(!document.hidden){el.textContent=brl(from);tick=requestAnimationFrame(step);sure=setTimeout(()=>{cancelAnimationFrame(tick);el.textContent=brl(to)},480)}}
+
+function glide(){const b=$('t'+cur),g=$('glide');if(!b)return;g.style.width=b.offsetWidth+'px';g.style.transform=`translateX(${b.offsetLeft}px)`;const f=$('t'+(PED.length-1));$('railbar').style.width=f.offsetLeft+f.offsetWidth+'px';$('feed').style.width=b.offsetLeft+b.offsetWidth/2+'px'}
+
+function render(focus){
+  const keep=focus||(document.activeElement&&document.activeElement.id),p=PED[cur],st=S[cur],r=calc(cur);
+  if(!$('t0'))$('tabs').innerHTML='<span class="rail" id="railbar"></span><span class="feed" id="feed"></span>'+PED.map((x,k)=>`<button type="button" class="tab" id="t${k}" data-k="${k}" style="--k:${k}">${UNIT}<span class="lbl">${via(x.via)}<span class="cap"></span></span></button>`).join('')+'<span class="glide" id="glide"></span>';
+  PED.forEach((x,k)=>{$('t'+k).setAttribute('aria-pressed',k===cur);$('t'+k).querySelector('.cap').textContent=x.tab+(S[k].ok?' ✓':'')});
+  glide();
+  $('goal').textContent=p.obj;
+  $('paper').className='paper '+({WhatsApp:'chat',Planilha:'grid'}[p.via]||'');
+  $('paper').innerHTML=`<div class="from"><i>${via(p.via)}</i><div><b>${esc(p.hd)}</b><small>${esc(p.org)}</small></div></div><div class="txt">${p.sheet?'<div class="ln hd"><span></span><span>Material</span><span>Qtd.</span></div>':''}${p.via==='WhatsApp'?p.txt.map(x=>`<div class="bub">${lines([].concat(x),cur)}</div>`).join(''):lines(p.txt,cur)}</div>${p.hist?`<div class="hist"><b>${esc(p.hist[0])}</b><ul>${p.hist[1].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}`;
+  let head,stat,h;
+  if(st.ok){
+    head=r.ask?'Pergunta pronta para o cliente':'Proposta aprovada';
+    stat='Copie o texto e envie ao cliente. Pode mudar o que quiser.';
+    h=`<textarea class="msg" id="msg" aria-label="Mensagem para o cliente" spellcheck="false">${esc(st.msg)}</textarea><button type="button" class="main" id="copy">Copiar mensagem</button><div class="after"><button type="button" class="link" id="reopen">Voltar e corrigir</button>${cur<PED.length-1?'<button type="button" class="link" id="next">Ver o próximo exemplo</button>':''}</div>`;
+  }else{
+    const ix=p.it.map((it,i)=>i),op=ix.filter(i=>isOpen(state(p.it[i],st.l[i]))),re=ix.filter(i=>!op.includes(i));
+    head=r.open?`Responda ${pl(r.open,'dúvida','dúvidas')}`:r.kept?'Confira e aprove':'A proposta está vazia';
+    stat=r.open?`${pl(p.it.length-r.open,'item já está pronto','itens já estão prontos')}.`:r.ask?'O assistente já escreveu a pergunta para o cliente.':r.kept?'Está tudo preenchido.':'Coloque pelo menos um item de volta.';
+    const part=r.open||r.ask||r.cons;
+    h=(op.length?`<ol>${op.map(i=>card(p.it[i],i)).join('')}</ol>`:'')+(re.length?`<h3>Itens da proposta</h3><ol>${re.map(i=>row(p.it[i],i)).join('')}</ol>`:'')+
+    (p.c.length?`<div class="conds" id="conds" tabindex="-1"><b>O cliente também pediu</b><ul>${p.c.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${p.dsc?`<label class="disc">Desconto (%) <input class="in" id="disc" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${st.disc}"></label>`:''}</div>`:'')+
+    `<div class="end"><div class="tot"><span>${part?'Total até agora':'Total'}${r.off?`, com desconto de ${brl(r.off)}`:''}</span><strong id="total">${brl(r.tot)}</strong></div>`+
+    (r.kept?`<button type="button" class="main ${r.open?'wait':''}" id="approve">${r.open?`${r.open>1?'Faltam':'Falta'} ${pl(r.open,'dúvida','dúvidas')}`:r.ask?'Aprovar pergunta ao cliente':'Aprovar proposta'}</button>`:'')+'</div>';
+  }
+  $('h-prop').textContent=head;$('seal').toggleAttribute('hidden',!st.ok);
+  const sts=p.it.map((it,i)=>state(it,st.l[i])),dn=sts.filter(s=>s==='ok').length;
+  $('prog').innerHTML=sts.map(s=>`<span class="${s}"></span>`).join('');$('prog').setAttribute('aria-label',`${dn} de ${sts.length} itens prontos`);$('prog').hidden=st.ok;
+  if($('status').textContent!==stat)$('status').textContent=stat;
+  $('body').innerHTML=h;$('say').hidden=!st.ok;
+  count(r.tot);
+  if(keep&&$(keep))$(keep).focus({preventScroll:true})}
+
+function show(el,block='center'){if(!el)return;el.scrollIntoView({block,behavior:calm()});el.focus({preventScroll:true});if(el.id!=='h-prop'){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}
+const seen=el=>{const b=el.getBoundingClientRect();const bar=document.querySelector('.end');return b.top>=0&&b.bottom<=Math.min(innerHeight,bar?bar.getBoundingClientRect().top:innerHeight)+1};
+// Troca a tela com movimento; sem suporte no navegador, troca direto
+let turn=0,started=false,t1=0,t2=0;
+const root=document.documentElement;
+function stage(){
+  if(started===root.classList.contains('go'))return;
+  root.classList.toggle('go',started);
+  clearTimeout(t1);clearTimeout(t2);
+  if(started){const q=calm()==='auto';t1=setTimeout(()=>root.classList.add('on'),q?0:320);t2=setTimeout(()=>root.classList.add('hot'),q?0:1000);scrollTo({top:0,behavior:'instant'})}else root.classList.remove('on','hot');
+  glide()}
+function swap(draw,after,kind='item'){
+  const fn=()=>{draw();stage()};
+  if(started!==root.classList.contains('go'))root.classList.add('first');
+  const me=++turn,end=()=>{if(me===turn&&after)after()};
+  if(!document.startViewTransition||document.hidden||calm()==='auto'){fn();root.classList.remove('first');end();return}
+  document.documentElement.dataset.vt=kind;
+  const v=document.startViewTransition(fn);v.ready.catch(()=>{});const ok=()=>{if(me===turn)root.classList.remove('first');end()};v.finished.then(ok,ok)}
+const go=(k,top)=>{document.documentElement.style.setProperty('--d',k<cur?-1:1);cur=k;ed=-1;
+  swap(()=>{render('t'+k);$('t'+k).scrollIntoView({block:'nearest',inline:'nearest'});if(top)scrollTo({top:0,behavior:'instant'})},null,'tab')};
+// Se a pessoa sai de um campo clicando em um botão, espera o clique terminar antes de redesenhar
+let down=false;const wait=[];
+addEventListener('pointerdown',()=>{down=true},true);
+for(const e of ['pointerup','pointercancel'])addEventListener(e,()=>{down=false;setTimeout(()=>wait.splice(0).forEach(f=>f()),40)},true);
+const later=f=>{const k=cur,g=()=>{if(k===cur&&!S[k].ok)f()};if(down)wait.push(g);else setTimeout(g)};
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=+b.dataset.k,was=started;started=true;if(k!==cur)go(k);else if(!was)swap(()=>{})});
+$('begin').addEventListener('click',()=>{started=true;swap(()=>{});setTimeout(()=>$('t0').focus({preventScroll:true}),60)});
+$('paper').addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(!a)return;e.preventDefault();show($(a.dataset.go)||$('h-prop'))});
+$('body').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]'),id=e.target.id;
+  if(b||id==='approve')started=true;
+  if(b){const i=+b.dataset.i,l=S[cur].l[i],it=PED[cur].it[i],v=b.dataset.v,a=b.dataset.a,was=b.closest('.card');
+    if(a==='ed'){ed=ed===i?-1:i;swap(()=>render('e'+i),()=>{const n=$('i'+i);if(ed===i&&n&&!seen(n))n.scrollIntoView({block:'nearest',behavior:calm()})});return}
+    ({pick(){l.s=v;l.ask=false;l.back=false},ask(){l.ask=true},cut(){l.q=+v},back(){l.back=true},cons(){l.cons=true},out(){l.out=true},in(){l.out=false},
+      undo(){if(it.o)l.s='';l.ask=false;l.cons=false;l.back=false}})[a]();
+    ed=-1;
+    swap(()=>{render();(was?document.querySelector('.card')||$('h-prop'):a==='undo'?$('i'+i):$('e'+i))?.focus({preventScroll:true})},
+      ()=>{const n=was?document.querySelector('.card')||$('h-prop'):a==='undo'&&$('i'+i);if(n&&!seen(n))n.scrollIntoView({block:n.id==='h-prop'?'start':'center',behavior:calm()})});
+    return}
+  if(id==='approve'){if(calc(cur).open){show(document.querySelector('.card'));return}
+    S[cur].msg=message(cur);S[cur].ok=true;ed=-1;swap(()=>{render();$('h-prop').focus({preventScroll:true});const up=$('h-prop').getBoundingClientRect().top-26,dn=$('say').getBoundingClientRect().bottom-innerHeight+16;scrollBy({top:up<0?up:Math.max(0,Math.min(up,dn)),behavior:'instant'})},null,'done')}
+  if(id==='reopen'){S[cur].ok=false;swap(()=>{render();$('h-prop').focus({preventScroll:true})},null,'done')}
+  if(id==='next')go(cur+1,1)
+  if(id==='copy'){const ok=()=>{$('copy').textContent='Copiado ✓';$('status').textContent='Mensagem copiada. Nesta demonstração, nada é enviado.'},no=()=>{$('msg').focus();$('msg').select();$('status').textContent='O navegador não deixou copiar. O texto está selecionado: copie por aí.'};
+    try{navigator.clipboard.writeText($('msg').value).then(ok,no)}catch(x){no()}}});
+$('body').addEventListener('change',e=>{const t=e.target;
+  if(t.id==='disc'){const n=Number(t.value);S[cur].disc=Math.min(100,Math.max(0,Math.round((n||0)*100)/100));later(()=>render())}
+  else if(t.matches('.edit .in')){const i=+t.dataset.i,l=S[cur].l[i],n=Math.floor(Number(t.value));if(n>=1){l.q=Math.min(n,99999);l.back=false}
+    later(()=>swap(()=>render(),()=>{const s=$('i'+i);if(s&&s.matches('.card'))show(s)}))}});
+$('body').addEventListener('input',e=>{if(e.target.id==='msg')S[cur].msg=e.target.value});
+// Resposta de quem testou: a página só prepara o texto; quem envia é a pessoa, pelo e-mail dela
+const TO='matheusalmdes@gmail.com',SAY=[['Cotemos: sim, ajudaria','Olá, Matheus.\n\nTestei o Cotemos e acho que ajudaria na minha empresa.\n\nO que mais ajudaria: \nEmpresa: '],['Cotemos: não ajudaria','Olá, Matheus.\n\nTestei o Cotemos e acho que não ajudaria na minha empresa.\n\nMotivo: '],['Cotemos: faltou algo','Olá, Matheus.\n\nTestei o Cotemos.\n\nFaltou: \nEmpresa: ']];
+let pickd=-1,draft=SAY.map(x=>x[1]);
+const links=()=>{const s=encodeURIComponent(SAY[pickd][0]),b=encodeURIComponent(draft[pickd].replace(/\n/g,'\r\n'));$('bygmail').href=`https://mail.google.com/mail/?view=cm&fs=1&to=${TO}&su=${s}&body=${b}`;$('bymail').href=`mailto:${TO}?subject=${s}&body=${b}`};
+const answer=n=>{pickd=n;document.querySelectorAll('[data-f]').forEach((b,i)=>b.setAttribute('aria-pressed',i===n));$('send').hidden=n<0;$('saystat').textContent='';if(n>=0){$('reply').value=draft[n];links()}};
+$('say').addEventListener('click',e=>{const b=e.target.closest('[data-f]');
+  if(b){answer(+b.dataset.f);$('send').scrollIntoView({block:'nearest',behavior:calm()})}
+  if(e.target.id==='copyreply'){const ok=()=>{$('saystat').textContent='Copiado ✓'},no=()=>{$('reply').focus();$('reply').select();$('saystat').textContent='O texto está selecionado: copie por aí.'};
+    try{navigator.clipboard.writeText($('reply').value).then(ok,no)}catch(x){no()}}});
+$('reply').addEventListener('input',()=>{draft[pickd]=$('reply').value;links()});
+$('reset').addEventListener('click',()=>{S=fresh();draft=SAY.map(x=>x[1]);answer(-1);started=false;go(0,1)});
+// Movimento do topo: botão para parar, e pausa quando sai da tela
+$('still').addEventListener('click',()=>{const off=document.documentElement.classList.toggle('still');$('still').textContent=off?'Ligar movimento':'Parar movimento'});
+if(window.ResizeObserver){const size=new ResizeObserver(()=>{glide()});size.observe($('tabs'))}
+document.fonts?.ready.then(()=>glide());
+if(window.IntersectionObserver){const eye=new IntersectionObserver(x=>$('tabs').classList.toggle('idle',!x[0].isIntersecting));eye.observe($('tabs'))}
+render();
+}
+</script>
+</body>
+</html>
