@@ -8,6 +8,7 @@
 <meta property="og:description" content="Simulação com dados fictícios: o assistente monta a proposta, o vendedor confere e aprova.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
+<link rel="canonical" href="https://matthsanz.github.io/cotemos/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2044'%3E%3Crect%20width='48'%20height='44'%20rx='9'%20fill='%2300563b'/%3E%3Cpath%20d='M32%2013.500A13%2013%200%201%200%2032%2030.500'%20fill='none'%20stroke='%232fa35b'%20stroke-width='7'/%3E%3Cpath%20d='M32%2013.500A13%2013%200%201%200%2032%2030.500'%20fill='none'%20stroke='%23ffe94a'%20stroke-width='7'%20stroke-dasharray='7%207'/%3E%3Cpath%20d='M30%2022h12M37%2016.500l5.500%205.500-5.500%205.500'%20fill='none'%20stroke='%23fff'%20stroke-width='4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -630,5 +631,29 @@ if(window.IntersectionObserver){const eye=new IntersectionObserver(x=>$('tabs').
 render();
 }
 </script>
+<!-- Contador de visitas (GoatCounter): para tirar, apague daqui até "fim do contador" -->
+<script data-goatcounter="https://cotemos.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<script>
+{
+// Conta cada ação uma vez por visita; nunca lê o que a pessoa escreve
+const done=new Set(),names=['obra','urgencia','lista','repetir','desconto'];
+const hit=(p,t,n=0)=>{if(done.has(p)&&!n)return;done.add(p);const g=window.goatcounter;if(g&&g.count)g.count({path:p,title:t,event:true});else if(n<20)setTimeout(()=>hit(p,t,n+1),500)};
+const ex=()=>names[+(document.querySelector('#tabs [aria-pressed=true]')?.dataset.k??-1)];
+document.addEventListener('click',e=>{
+  const q=s=>e.target.closest(s),f=q('[data-f]');
+  if(q('#begin'))hit('1-comecou','Clicou em Começar o exemplo');
+  if(f)hit('4-resposta-'+['sim','nao','faltou-algo'][f.dataset.f],'Isso ajudaria? '+f.textContent);
+  if(q('#bygmail'))hit('5-abriu-gmail','Abriu a resposta no Gmail');
+  if(q('#bymail'))hit('5-abriu-app-de-email','Abriu a resposta no app de e-mail');
+  if(q('#copyreply'))hit('5-copiou-resposta','Copiou a resposta');
+  if(q('footer a[href^="mailto:"]'))hit('5-email-do-rodape','Clicou no e-mail do rodapé');
+  const open=q('#begin,[data-k],#next'),ok=q('#approve');
+  if(open||ok)setTimeout(()=>{const x=ex();if(!x)return;
+    if(open)hit('2-abriu-'+x,'Abriu o exemplo: '+x);
+    else if(document.getElementById('msg'))hit('3-aprovou-'+x,'Aprovou a proposta: '+x)},700);
+},true);
+}
+</script>
+<!-- fim do contador -->
 </body>
 </html>
